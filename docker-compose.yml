@@ -1,0 +1,14 @@
+services:
+  api:
+    build: ./backend
+    ports:
+      - "8000:8000"
+    environment:
+      CORS_ORIGINS: http://localhost:3000
+      TMP_DIR: /tmp/faceswap-ai
+    volumes:
+      - faceswap_tmp:/tmp/faceswap-ai
+    restart: unless-stopped
+
+volumes:
+  faceswap_tmp:
