@@ -1,0 +1,15 @@
+services:
+  - type: web
+    name: faceswap-ai-api
+    runtime: docker
+    plan: free
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: ./backend
+    healthCheckPath: /health
+    envVars:
+      - key: CORS_ORIGINS
+        value: https://faceswap-ai.aqapwrsydarmyn8.workers.dev
+      - key: TMP_DIR
+        value: /tmp/faceswap-ai
+      - key: JOB_TTL_SECONDS
+        value: "86400"
