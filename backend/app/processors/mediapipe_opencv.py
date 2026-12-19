@@ -38,7 +38,8 @@ class MediaPipeOpenCVProcessor(ImageProcessor):
             raise ValueError("No clear face was detected in one of the images")
         face = mesh_result.multi_face_landmarks[0]
         return np.array(
-            [(int(point.x * width), int(point.y * height)) for point in face.landmark],
+            [(min(max(int(point.x * width), 0), width - 1),
+              min(max(int(point.y * height), 0), height - 1)) for point in face.landmark],
             dtype=np.int32,
         )
 
