@@ -40,6 +40,6 @@ jobs:
       - name: Install frontend dependencies
         working-directory: frontend
         run: npm install
-      - name: Build frontend
+      - name: Build frontend for Cloudflare Workers
         working-directory: frontend
-        run: npm run build
+        run: npx opennextjs-cloudflare build
