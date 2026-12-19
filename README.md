@@ -1,16 +1,16 @@
-# FaceSwap AI — photo MVP
+# FaceSwap AI — consent-based photo editing MVP
 
-A consent-gated photo editing prototype. The backend now includes a first geometry-based image processor using MediaPipe Face Mesh and OpenCV. It runs on CPU for the initial prototype; cloud GPU execution is not configured.
+A private-use, consent-gated photo editing prototype. The frontend is Next.js + TypeScript and the backend is FastAPI. The current processor uses MediaPipe Face Mesh and OpenCV geometry on CPU; it is an experimental prototype, not a professional identity-preserving model and not a GPU service.
 
 ## Included
 - Next.js + TypeScript frontend
-- FastAPI backend\n- Redis + RQ background job queue and separate worker
+- FastAPI backend with background processing
 - JPEG, PNG and WEBP validation (12 MB maximum per image)
 - Explicit permission confirmation for both uploaded images
 - MediaPipe facial landmarks, triangle-based image warping and OpenCV blending
 - Result endpoint: `GET /api/jobs/{job_id}/result`
 - Visible `AI-EDITED` provenance label on exported images
-- Dockerfile and Docker Compose for the API
+- Dockerfile and Docker Compose for local testing
 
 ## Run locally
 
@@ -31,6 +31,8 @@ cp .env.example .env.local
 npm run dev
 ```
 
+Set `NEXT_PUBLIC_API_URL=http://localhost:8000` in `frontend/.env.local`.
+
 ### Backend with Docker
 From the repository root:
 ```bash
@@ -39,27 +41,18 @@ docker compose up --build
 
 ## API
 - Health: `GET /health`
-- Create and process a job: `POST /api/jobs` (multipart fields: `source`, `target`, `consent_confirmed=true`)
+- Create a job: `POST /api/jobs` (multipart fields: `source`, `target`, `consent_confirmed=true`)
 - Read job: `GET /api/jobs/{job_id}`
 - Download result: `GET /api/jobs/{job_id}/result`
 
-Image jobs are queued in Redis and processed by a separate RQ worker; the API returns a job ID immediately and the frontend polls for completion. The first uploaded image supplies the facial geometry; the second image is the target. The current processor handles one detected face per image and may fail on occlusion, extreme angles, low resolution or mismatched lighting. It is an initial prototype, not a professional-grade identity-preserving system.
+The first uploaded image supplies facial geometry; the second image is the target. The current processor handles one detected face per image and may fail on occlusion, extreme angles, low resolution or mismatched lighting. It is an initial CPU prototype, not a professional-grade identity-preserving system.
+
+## Backend deployment on Render
+A starter Render Blueprint is provided in `render.yaml`. In Render, create a new Blueprint from this GitHub repository and deploy the `faceswap-ai-api` service. After deployment, check `https://YOUR-SERVICE.onrender.com/health`.
+
+Then add `NEXT_PUBLIC_API_URL=https://YOUR-SERVICE.onrender.com` to the Cloudflare Worker build environment for the frontend and redeploy the frontend. The Render service is configured to allow requests from the current Cloudflare Worker URL.
+
+The free Render service uses temporary local storage and may sleep when idle. Do not treat this MVP as production storage. The current processor is CPU-based; GPU hosting, durable private object storage, authentication, rate limiting, retention controls and production monitoring are not configured.
 
 ## Safety and privacy
-Use only images of yourself or people who have explicitly agreed to this edit. Do not use the output to impersonate anyone or mislead viewers. The exported image carries a visible synthetic-edit label. Uploaded files are stored in a temporary job directory; automatic expiry, authentication, encrypted object storage, rate limiting and a background worker still need to be implemented before public deployment.
-
-## Deployment status
-The processor is wired into the API, but the cloud service has not yet been deployed or tested with real images. The current Docker image is CPU-based. GPU hosting, queue management, storage lifecycle and production monitoring are separate deployment tasks.
-
-
-## Cloudflare Pages frontend deployment
-
-The frontend is configured for Next.js static export. In Cloudflare Pages, connect this GitHub repository and use:
-- Root directory: `frontend`
-- Build command: `npm run build`
-- Build output directory: `out`
-- Production branch: `main`
-
-Set `NEXT_PUBLIC_API_URL` to the HTTPS URL of the separately deployed FastAPI service when it is available. Until then, the static website can load, but image processing will show that the backend is not connected.
-
-The Python API, Redis, and RQ worker are not hosted by this Pages deployment.
+Use only images of yourself or people who have explicitly agreed to this edit. Do not use the output to impersonate anyone or mislead viewers. The exported image carries a visible synthetic-edit label. Uploaded files are stored temporarily; the current prototype is not suitable for sensitive or private images until authentication, secure storage, and reliable deletion are implemented.
