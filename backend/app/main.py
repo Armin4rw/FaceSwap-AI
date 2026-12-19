@@ -4,6 +4,8 @@ import io
 import json
 import os
 
+from .storage import cleanup_expired_jobs
+
 from fastapi import FastAPI, File, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
@@ -14,6 +16,7 @@ from .processors.base import ProcessorNotConfigured
 MAX_BYTES = 12 * 1024 * 1024
 ALLOWED_FORMATS = {"JPEG", "PNG", "WEBP"}
 TMP_DIR = Path(os.getenv("TMP_DIR", "/tmp/faceswap-ai"))
+JOB_TTL_SECONDS = int(os.getenv("JOB_TTL_SECONDS", "86400"))
 TMP_DIR.mkdir(parents=True, exist_ok=True)
 
 app = FastAPI(title="FaceSwap AI API", version="0.3.0")
@@ -70,6 +73,7 @@ async def create_job(
 
     source_bytes, source_dimensions = await validate_image(source)
     target_bytes, target_dimensions = await validate_image(target)
+    cleanup_expired_jobs(TMP_DIR, ttl_seconds=JOB_TTL_SECONDS)
     job_id = uuid4().hex
     job_dir = TMP_DIR / job_id
     job_dir.mkdir(mode=0o700)
