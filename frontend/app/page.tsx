@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 
-const API = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
+const API = process.env.NEXT_PUBLIC_API_URL || '';
 
 export default function Home() {
   const [source, setSource] = useState<File | null>(null);
@@ -13,6 +13,7 @@ export default function Home() {
 
   async function submit() {
     if (!source || !target || !consent) return;
+    if (!API) { setStatus('سرویس پردازش هنوز به این وب‌سایت متصل نشده است.'); return; }
     setResultUrl('');
     setStatus('در حال پردازش تصاویر...');
     const data = new FormData();
@@ -54,7 +55,7 @@ export default function Home() {
       <div style={{maxWidth:900,margin:'0 auto'}}>
         <div style={{color:'#a9b5ca',letterSpacing:3,fontSize:12}}>PRIVATE AI IMAGE STUDIO</div>
         <h1 style={{fontSize:42,margin:'12px 0'}}>FaceSwap <span style={{color:'#9c8cff'}}>AI</span></h1>
-        <p style={{color:'#aab1bf',lineHeight:1.9}}>فضای خصوصی پردازش تصویر با تأکید بر حفظ هویت و رضایت صاحبان تصاویر.</p>
+        <p style={{color:'#aab1bf',lineHeight:1.9}}>فضای پردازش تصویر با تأکید بر رضایت صاحبان تصاویر. اتصال موتور پردازش پس از استقرار سرور فعال می‌شود.</p>
         <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(240px,1fr))',gap:16,marginTop:30}}>
           <section style={panel}>
             <h2 style={{fontSize:18}}>۱. تصویر مرجع</h2>
