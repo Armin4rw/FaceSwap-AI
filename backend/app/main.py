@@ -5,10 +5,9 @@ import json
 import os
 
 from .storage import cleanup_expired_jobs
-from redis import Redis
-from rq import Queue
+from .worker import process_job
 
-from fastapi import FastAPI, File, HTTPException, UploadFile
+from fastapi import BackgroundTasks, FastAPI, File, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from PIL import Image, ImageOps, UnidentifiedImageError
@@ -19,10 +18,9 @@ MAX_BYTES = 12 * 1024 * 1024
 ALLOWED_FORMATS = {"JPEG", "PNG", "WEBP"}
 TMP_DIR = Path(os.getenv("TMP_DIR", "/tmp/faceswap-ai"))
 JOB_TTL_SECONDS = int(os.getenv("JOB_TTL_SECONDS", "86400"))
-REDIS_URL = os.getenv("REDIS_URL", "redis://redis:6379/0")
 TMP_DIR.mkdir(parents=True, exist_ok=True)
 
-app = FastAPI(title="FaceSwap AI API", version="0.3.0")
+app = FastAPI(title="FaceSwap AI API", version="0.4.0")
 app.add_middleware(
     CORSMiddleware,
     allow_origins=os.getenv("CORS_ORIGINS", "http://localhost:3000").split(","),
@@ -67,6 +65,7 @@ async def validate_image(upload: UploadFile) -> tuple[bytes, tuple[int, int]]:
 
 @app.post("/api/jobs")
 async def create_job(
+    background_tasks: BackgroundTasks,
     source: UploadFile = File(...),
     target: UploadFile = File(...),
     consent_confirmed: bool = False,
@@ -81,35 +80,29 @@ async def create_job(
     job_dir = TMP_DIR / job_id
     job_dir.mkdir(mode=0o700)
     try:
-        source_path = job_dir / "source.jpg"
-        target_path = job_dir / "target.jpg"
-        for path, raw in ((source_path, source_bytes), (target_path, target_bytes)):
+        for path, raw in (
+            (job_dir / "source.jpg", source_bytes),
+            (job_dir / "target.jpg", target_bytes),
+        ):
             with Image.open(io.BytesIO(raw)) as image:
                 image = ImageOps.exif_transpose(image).convert("RGB")
                 image.save(path, format="JPEG", quality=96)
-        manifest_path = job_dir / "job.json"
         manifest = {
             "job_id": job_id,
             "status": "queued",
             "source_dimensions": source_dimensions,
             "target_dimensions": target_dimensions,
         }
-        manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+        (job_dir / "job.json").write_text(json.dumps(manifest), encoding="utf-8")
     except Exception:
         for item in job_dir.glob("*"):
             item.unlink(missing_ok=True)
         job_dir.rmdir()
         raise HTTPException(500, "Could not safely store this job")
 
-    try:
-        queue = Queue("faceswap", connection=Redis.from_url(REDIS_URL))
-        queue.enqueue("app.worker.process_job", job_id, job_timeout=900)
-    except Exception:
-        for item in job_dir.iterdir():
-            if item.is_file():
-                item.unlink(missing_ok=True)
-        job_dir.rmdir()
-        raise HTTPException(503, "Image processing queue is unavailable")
+    # Single-service MVP: process in the API container's background thread.
+    # A durable external queue and GPU worker are planned for the next stage.
+    background_tasks.add_task(process_job, job_id)
     return manifest
 
 
