@@ -1,14 +1,16 @@
-# FaceSwap AI — MVP starter
+# FaceSwap AI — photo MVP
 
-A consent-based photo editing web app scaffold. The current version includes a Next.js upload interface and a FastAPI backend. **No face-swap model is connected yet.**
+A consent-gated photo editing prototype. The backend now includes a first geometry-based image processor using MediaPipe Face Mesh and OpenCV. It runs on CPU for the initial prototype; cloud GPU execution is not configured.
 
 ## Included
 - Next.js + TypeScript frontend
 - FastAPI backend
 - JPEG, PNG and WEBP validation (12 MB maximum per image)
-- Private temporary job directories and a job-status endpoint
+- Explicit permission confirmation for both uploaded images
+- MediaPipe facial landmarks, triangle-based image warping and OpenCV blending
+- Result endpoint: `GET /api/jobs/{job_id}/result`
+- Visible `AI-EDITED` provenance label on exported images
 - Dockerfile and Docker Compose for the API
-- Explicit permission confirmation in the upload flow
 
 ## Run locally
 
@@ -35,23 +37,16 @@ From the repository root:
 docker compose up --build
 ```
 
-API health: `GET /health`
-Create job: `POST /api/jobs` (multipart fields: `source`, `target`, `consent_confirmed=true`)
-Read job: `GET /api/jobs/{job_id}`
+## API
+- Health: `GET /health`
+- Create and process a job: `POST /api/jobs` (multipart fields: `source`, `target`, `consent_confirmed=true`)
+- Read job: `GET /api/jobs/{job_id}`
+- Download result: `GET /api/jobs/{job_id}/result`
 
-## Processor status
-The API validates and stores uploaded images but does not process them yet. The available GPU catalog was checked; its listed image models do not accept reference-image inputs, so they are not suitable for this workflow. Do not rent a GPU or claim processing is active until a compatible, licensed processor is selected.
+The first uploaded image supplies the facial geometry; the second image is the target. The current processor handles one detected face per image and may fail on occlusion, extreme angles, low resolution or mismatched lighting. It is an initial prototype, not a professional-grade identity-preserving system.
 
-## Before production
-- Connect a licensed image processor with explicit consent requirements.
-- Add authentication, rate limiting, private encrypted object storage, malware scanning, automatic deletion and a GPU worker queue.
-- Add a clear synthetic-media label to exported images.
-- Review provider terms, model licence and data-retention policy.
-- Never use the app to impersonate someone or mislead viewers about whether an image is authentic.
+## Safety and privacy
+Use only images of yourself or people who have explicitly agreed to this edit. Do not use the output to impersonate anyone or mislead viewers. The exported image carries a visible synthetic-edit label. Uploaded files are stored in a temporary job directory; automatic expiry, authentication, encrypted object storage, rate limiting and a background worker still need to be implemented before public deployment.
 
-This repository is a development scaffold, not a production-ready service.
-
-
-## Processor adapter (new)
-
-A processor interface has been added under `backend/app/processors/`. It deliberately fails closed: no model weights are bundled, and setting an environment variable does not activate an unreviewed processor. Before enabling cloud inference, review the source-code license and model-weight license separately, confirm cloud-hosting permission, and implement private storage, short retention, and synthetic-media disclosure. See `backend/app/processors/README.md`.
+## Deployment status
+The processor is wired into the API, but the cloud service has not yet been deployed or tested with real images. The current Docker image is CPU-based. GPU hosting, queue management, storage lifecycle and production monitoring are separate deployment tasks.
