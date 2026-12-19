@@ -5,6 +5,8 @@ import json
 import os
 
 from .storage import cleanup_expired_jobs
+from redis import Redis
+from rq import Queue
 
 from fastapi import FastAPI, File, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
@@ -17,6 +19,7 @@ MAX_BYTES = 12 * 1024 * 1024
 ALLOWED_FORMATS = {"JPEG", "PNG", "WEBP"}
 TMP_DIR = Path(os.getenv("TMP_DIR", "/tmp/faceswap-ai"))
 JOB_TTL_SECONDS = int(os.getenv("JOB_TTL_SECONDS", "86400"))
+REDIS_URL = os.getenv("REDIS_URL", "redis://redis:6379/0")
 TMP_DIR.mkdir(parents=True, exist_ok=True)
 
 app = FastAPI(title="FaceSwap AI API", version="0.3.0")
@@ -87,7 +90,7 @@ async def create_job(
         manifest_path = job_dir / "job.json"
         manifest = {
             "job_id": job_id,
-            "status": "processing",
+            "status": "queued",
             "source_dimensions": source_dimensions,
             "target_dimensions": target_dimensions,
         }
@@ -99,21 +102,14 @@ async def create_job(
         raise HTTPException(500, "Could not safely store this job")
 
     try:
-        from .processors.registry import get_processor
-        processor = get_processor()
-        result_path = await processor.process(source_path, target_path, job_dir / "output")
-        if not result_path.is_file() or job_dir / "output" not in result_path.parents:
-            raise RuntimeError("Processor returned an invalid output path")
-        manifest.update({
-            "status": "completed",
-            "processor": processor.name,
-            "result_url": f"/api/jobs/{job_id}/result",
-        })
-    except (ValueError, ProcessorNotConfigured) as exc:
-        manifest.update({"status": "failed", "error": str(exc)})
+        queue = Queue("faceswap", connection=Redis.from_url(REDIS_URL))
+        queue.enqueue("app.worker.process_job", job_id, job_timeout=900)
     except Exception:
-        manifest.update({"status": "failed", "error": "Image processing failed"})
-    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+        for item in job_dir.iterdir():
+            if item.is_file():
+                item.unlink(missing_ok=True)
+        job_dir.rmdir()
+        raise HTTPException(503, "Image processing queue is unavailable")
     return manifest
 
 
