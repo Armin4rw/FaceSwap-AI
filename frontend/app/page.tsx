@@ -23,12 +23,22 @@ export default function Home() {
       const response = await fetch(`${API}/api/jobs`, { method: 'POST', body: data });
       const result = await response.json();
       if (!response.ok) throw new Error(result.detail || 'خطا در ارسال');
-      if (result.status === 'completed' && result.result_url) {
-        setResultUrl(`${API}${result.result_url}`);
-        setStatus('پردازش با موفقیت انجام شد.');
-      } else {
-        setStatus(result.error || 'پردازش انجام نشد. تصاویر واضح‌تر و روبه‌رو انتخاب کن.');
+      if (!result.job_id) throw new Error('شناسه پردازش دریافت نشد');
+      setStatus('درخواست ثبت شد؛ در صف پردازش قرار گرفت...');
+      for (let attempt = 0; attempt < 300; attempt++) {
+        await new Promise(resolve => setTimeout(resolve, 1500));
+        const jobResponse = await fetch(`${API}/api/jobs/${result.job_id}`);
+        const job = await jobResponse.json();
+        if (!jobResponse.ok) throw new Error(job.detail || 'وضعیت پردازش دریافت نشد');
+        if (job.status === 'completed' && job.result_url) {
+          setResultUrl(`${API}${job.result_url}`);
+          setStatus('پردازش با موفقیت انجام شد.');
+          return;
+        }
+        if (job.status === 'failed') throw new Error(job.error || 'پردازش تصویر ناموفق بود');
+        setStatus(job.status === 'queued' ? 'در صف پردازش ابری...' : 'تصویر در حال پردازش است...');
       }
+      throw new Error('زمان انتظار به پایان رسید؛ وضعیت پردازش را بعداً بررسی کن.');
     } catch (error) {
       setStatus(error instanceof Error ? error.message : 'خطای نامشخص');
     }
