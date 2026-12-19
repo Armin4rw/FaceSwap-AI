@@ -1,14 +1,14 @@
 # FaceSwap AI — MVP starter
 
-This starter creates a private photo-processing web app scaffold. It includes:
-- Next.js upload interface
-- FastAPI upload endpoint
-- image type/size validation
-- per-job random IDs and temporary file handling
-- a processor interface that intentionally remains unconfigured
+A consent-based photo editing web app scaffold. The current version includes a Next.js upload interface and a FastAPI backend. **No face-swap model is connected yet.**
 
-## Important
-The AI processor is not bundled. Connect only a properly licensed image-processing provider/model and process images only when the depicted people have explicitly consented. Do not use the app to impersonate people or create deceptive material. Add a visible synthetic-media label to exported results before enabling production use.
+## Included
+- Next.js + TypeScript frontend
+- FastAPI backend
+- JPEG, PNG and WEBP validation (12 MB maximum per image)
+- Private temporary job directories and a job-status endpoint
+- Dockerfile and Docker Compose for the API
+- Explicit permission confirmation in the upload flow
 
 ## Run locally
 
@@ -25,9 +25,28 @@ uvicorn app.main:app --reload --port 8000
 ```bash
 cd frontend
 npm install
+cp .env.example .env.local
 npm run dev
 ```
 
-Set `NEXT_PUBLIC_API_URL=http://localhost:8000` in `frontend/.env.local`.
+### Backend with Docker
+From the repository root:
+```bash
+docker compose up --build
+```
 
-This is a development scaffold, not a production deployment. Before deployment add authentication, rate limiting, private object storage, malware scanning, retention/deletion jobs, and a GPU worker queue.
+API health: `GET /health`
+Create job: `POST /api/jobs` (multipart fields: `source`, `target`, `consent_confirmed=true`)
+Read job: `GET /api/jobs/{job_id}`
+
+## Processor status
+The API validates and stores uploaded images but does not process them yet. The available GPU catalog was checked; its listed image models do not accept reference-image inputs, so they are not suitable for this workflow. Do not rent a GPU or claim processing is active until a compatible, licensed processor is selected.
+
+## Before production
+- Connect a licensed image processor with explicit consent requirements.
+- Add authentication, rate limiting, private encrypted object storage, malware scanning, automatic deletion and a GPU worker queue.
+- Add a clear synthetic-media label to exported images.
+- Review provider terms, model licence and data-retention policy.
+- Never use the app to impersonate someone or mislead viewers about whether an image is authentic.
+
+This repository is a development scaffold, not a production-ready service.
