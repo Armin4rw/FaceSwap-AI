@@ -50,3 +50,8 @@ The API validates and stores uploaded images but does not process them yet. The 
 - Never use the app to impersonate someone or mislead viewers about whether an image is authentic.
 
 This repository is a development scaffold, not a production-ready service.
+
+
+## Processor adapter (new)
+
+A processor interface has been added under `backend/app/processors/`. It deliberately fails closed: no model weights are bundled, and setting an environment variable does not activate an unreviewed processor. Before enabling cloud inference, review the source-code license and model-weight license separately, confirm cloud-hosting permission, and implement private storage, short retention, and synthetic-media disclosure. See `backend/app/processors/README.md`.
