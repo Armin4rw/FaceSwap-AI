@@ -1,16 +1,4 @@
 services:
-  redis:
-    image: redis:7-alpine
-    command: ["redis-server", "--appendonly", "yes"]
-    volumes:
-      - redis_data:/data
-    healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
-      interval: 5s
-      timeout: 3s
-      retries: 10
-    restart: unless-stopped
-
   api:
     build: ./backend
     ports:
@@ -18,27 +6,10 @@ services:
     environment:
       CORS_ORIGINS: http://localhost:3000
       TMP_DIR: /tmp/faceswap-ai
-      REDIS_URL: redis://redis:6379/0
+      JOB_TTL_SECONDS: "86400"
     volumes:
       - faceswap_tmp:/tmp/faceswap-ai
-    depends_on:
-      redis:
-        condition: service_healthy
-    restart: unless-stopped
-
-  worker:
-    build: ./backend
-    command: ["rq", "worker", "--url", "redis://redis:6379/0", "faceswap"]
-    environment:
-      TMP_DIR: /tmp/faceswap-ai
-      REDIS_URL: redis://redis:6379/0
-    volumes:
-      - faceswap_tmp:/tmp/faceswap-ai
-    depends_on:
-      redis:
-        condition: service_healthy
     restart: unless-stopped
 
 volumes:
   faceswap_tmp:
-  redis_data:
