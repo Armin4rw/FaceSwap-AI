@@ -4,7 +4,7 @@ A consent-gated photo editing prototype. The backend now includes a first geomet
 
 ## Included
 - Next.js + TypeScript frontend
-- FastAPI backend
+- FastAPI backend\n- Redis + RQ background job queue and separate worker
 - JPEG, PNG and WEBP validation (12 MB maximum per image)
 - Explicit permission confirmation for both uploaded images
 - MediaPipe facial landmarks, triangle-based image warping and OpenCV blending
@@ -43,7 +43,7 @@ docker compose up --build
 - Read job: `GET /api/jobs/{job_id}`
 - Download result: `GET /api/jobs/{job_id}/result`
 
-The first uploaded image supplies the facial geometry; the second image is the target. The current processor handles one detected face per image and may fail on occlusion, extreme angles, low resolution or mismatched lighting. It is an initial prototype, not a professional-grade identity-preserving system.
+Image jobs are queued in Redis and processed by a separate RQ worker; the API returns a job ID immediately and the frontend polls for completion. The first uploaded image supplies the facial geometry; the second image is the target. The current processor handles one detected face per image and may fail on occlusion, extreme angles, low resolution or mismatched lighting. It is an initial prototype, not a professional-grade identity-preserving system.
 
 ## Safety and privacy
 Use only images of yourself or people who have explicitly agreed to this edit. Do not use the output to impersonate anyone or mislead viewers. The exported image carries a visible synthetic-edit label. Uploaded files are stored in a temporary job directory; automatic expiry, authentication, encrypted object storage, rate limiting and a background worker still need to be implemented before public deployment.
