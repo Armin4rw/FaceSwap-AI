@@ -50,3 +50,16 @@ Use only images of yourself or people who have explicitly agreed to this edit. D
 
 ## Deployment status
 The processor is wired into the API, but the cloud service has not yet been deployed or tested with real images. The current Docker image is CPU-based. GPU hosting, queue management, storage lifecycle and production monitoring are separate deployment tasks.
+
+
+## Cloudflare Pages frontend deployment
+
+The frontend is configured for Next.js static export. In Cloudflare Pages, connect this GitHub repository and use:
+- Root directory: `frontend`
+- Build command: `npm run build`
+- Build output directory: `out`
+- Production branch: `main`
+
+Set `NEXT_PUBLIC_API_URL` to the HTTPS URL of the separately deployed FastAPI service when it is available. Until then, the static website can load, but image processing will show that the backend is not connected.
+
+The Python API, Redis, and RQ worker are not hosted by this Pages deployment.
