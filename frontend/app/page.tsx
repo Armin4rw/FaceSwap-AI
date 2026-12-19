@@ -9,10 +9,12 @@ export default function Home() {
   const [target, setTarget] = useState<File | null>(null);
   const [consent, setConsent] = useState(false);
   const [status, setStatus] = useState('');
+  const [resultUrl, setResultUrl] = useState('');
 
   async function submit() {
     if (!source || !target || !consent) return;
-    setStatus('در حال ارسال تصاویر...');
+    setResultUrl('');
+    setStatus('در حال پردازش تصاویر...');
     const data = new FormData();
     data.append('source', source);
     data.append('target', target);
@@ -21,7 +23,12 @@ export default function Home() {
       const response = await fetch(`${API}/api/jobs`, { method: 'POST', body: data });
       const result = await response.json();
       if (!response.ok) throw new Error(result.detail || 'خطا در ارسال');
-      setStatus(`آپلود معتبر بود. شناسه پردازش: ${result.job_id} — موتور AI هنوز متصل نشده است.`);
+      if (result.status === 'completed' && result.result_url) {
+        setResultUrl(`${API}${result.result_url}`);
+        setStatus('پردازش با موفقیت انجام شد.');
+      } else {
+        setStatus(result.error || 'پردازش انجام نشد. تصاویر واضح‌تر و روبه‌رو انتخاب کن.');
+      }
     } catch (error) {
       setStatus(error instanceof Error ? error.message : 'خطای نامشخص');
     }
@@ -62,6 +69,7 @@ export default function Home() {
             بررسی و ارسال تصاویر
           </button>
           {status && <p role="status" style={{color:'#c7c0ff',fontSize:13,marginTop:18}}>{status}</p>}
+          {resultUrl && <a href={resultUrl} target="_blank" rel="noreferrer" style={{display:'inline-block',marginTop:12,color:'#c7c0ff'}}>مشاهده و دریافت تصویر خروجی</a>}
         </section>
         <p style={{color:'#737d8e',fontSize:12,marginTop:24,lineHeight:1.8}}>نسخه توسعه: تصاویر فقط در مسیر موقت سرور ذخیره می‌شوند. پیش از استفاده واقعی، احراز هویت، حذف خودکار، ذخیره‌سازی رمزگذاری‌شده و برچسب‌گذاری خروجی باید اضافه شوند.</p>
       </div>
